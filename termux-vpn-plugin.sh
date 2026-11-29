@@ -174,8 +174,9 @@ install_xray() {
 
 install_dnstt() {
     cd /data/data/com.termux/files/usr/tmp
-    DNSTT_VERSION=$(curl -s https://api.github.com/repos/xtaci/dnstt/releases/latest | grep '"tag_name"' | cut -d'"' -f4)
-    wget -q "https://github.com/xtaci/dnstt/releases/download/${DNSTT_VERSION}/dnstt-linux-arm64.zip"
+    # Use net2share/dnstt (correct repo with ARM64 builds)
+    DNSTT_VERSION=$(curl -s https://api.github.com/repos/net2share/dnstt/releases/latest | grep '"tag_name"' | cut -d'"' -f4)
+    wget -q "https://github.com/net2share/dnstt/releases/download/${DNSTT_VERSION}/dnstt-linux-arm64.zip"
     unzip -o dnstt-linux-arm64.zip
     chmod +x dnstt-server dnstt-client
     mv dnstt-server dnstt-client "${BIN_DIR}/"
