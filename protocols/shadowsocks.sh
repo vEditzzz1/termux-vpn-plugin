@@ -27,7 +27,8 @@ install_shadowsocks() {
         *) echo "Unsupported architecture: $ARCH"; exit 1 ;;
     esac
     
-    wget -q "https://github.com/shadowsocks/shadowsocks-rust/releases/download/${SS_VERSION}/shadowsocks-${SS_VERSION}.${SS_ARCH}.tar.xz"
+    # Use curl with -L to follow redirects
+    curl -fsSL "https://github.com/shadowsocks/shadowsocks-rust/releases/download/${SS_VERSION}/shadowsocks-${SS_VERSION}.${SS_ARCH}.tar.xz" -o "shadowsocks-${SS_VERSION}.${SS_ARCH}.tar.xz"
     tar -xf "shadowsocks-${SS_VERSION}.${SS_ARCH}.tar.xz"
     chmod +x ssserver sslocal ssmanager ssurl
     mv ssserver sslocal ssmanager ssurl "${BIN_DIR}/"

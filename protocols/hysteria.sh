@@ -26,7 +26,8 @@ install_hysteria() {
         *) echo "Unsupported architecture: $ARCH"; exit 1 ;;
     esac
     
-    wget -q "https://github.com/apernet/hysteria/releases/download/app%2F${HYSTERIA_VERSION}/hysteria-${HY_ARCH}.tar.gz"
+    # Use curl with -L to follow redirects
+    curl -fsSL "https://github.com/apernet/hysteria/releases/download/app%2F${HYSTERIA_VERSION}/hysteria-${HY_ARCH}.tar.gz" -o "hysteria-${HY_ARCH}.tar.gz"
     tar -xzf "hysteria-${HY_ARCH}.tar.gz"
     chmod +x hysteria
     mv hysteria "${BIN_DIR}/"

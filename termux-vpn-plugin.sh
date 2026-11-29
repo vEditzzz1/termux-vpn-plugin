@@ -164,7 +164,8 @@ install_plugin() {
 install_xray() {
     cd /data/data/com.termux/files/usr/tmp
     XRAY_VERSION=$(curl -s https://api.github.com/repos/XTLS/Xray-core/releases/latest | grep '"tag_name"' | cut -d'"' -f4)
-    wget -q "https://github.com/XTLS/Xray-core/releases/download/${XRAY_VERSION}/Xray-linux-arm64-v8a.zip"
+    # Use curl with -L to follow redirects
+    curl -fsSL "https://github.com/XTLS/Xray-core/releases/download/${XRAY_VERSION}/Xray-linux-arm64-v8a.zip" -o Xray-linux-arm64-v8a.zip
     unzip -o Xray-linux-arm64-v8a.zip xray
     chmod +x xray
     mv xray "${BIN_DIR}/"
@@ -175,8 +176,9 @@ install_xray() {
 install_dnstt() {
     cd /data/data/com.termux/files/usr/tmp
     # net2share/dnstt releases individual binaries, not a zip
-    wget -q "https://github.com/net2share/dnstt/releases/download/latest/dnstt-server-linux-arm64" -O dnstt-server
-    wget -q "https://github.com/net2share/dnstt/releases/download/latest/dnstt-client-linux-arm64" -O dnstt-client
+    # Use curl with -L to follow redirects
+    curl -fsSL "https://github.com/net2share/dnstt/releases/download/latest/dnstt-server-linux-arm64" -o dnstt-server
+    curl -fsSL "https://github.com/net2share/dnstt/releases/download/latest/dnstt-client-linux-arm64" -o dnstt-client
     chmod +x dnstt-server dnstt-client
     mv dnstt-server dnstt-client "${BIN_DIR}/"
 }
@@ -184,8 +186,8 @@ install_dnstt() {
 install_websocat() {
     cd /data/data/com.termux/files/usr/tmp
     WEBSOCAT_VERSION=$(curl -s https://api.github.com/repos/vi/websocat/releases/latest | grep '"tag_name"' | cut -d'"' -f4)
-    # Asset name is websocat.aarch64-unknown-linux-musl (not .gz)
-    wget -q "https://github.com/vi/websocat/releases/download/${WEBSOCAT_VERSION}/websocat.aarch64-unknown-linux-musl" -O websocat
+    # Use curl with -L to follow redirects, -f to fail on error
+    curl -fsSL "https://github.com/vi/websocat/releases/download/${WEBSOCAT_VERSION}/websocat.aarch64-unknown-linux-musl" -o websocat
     chmod +x websocat
     mv websocat "${BIN_DIR}/"
 }

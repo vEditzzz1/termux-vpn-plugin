@@ -27,7 +27,8 @@ install_trojan() {
         *) echo "Unsupported architecture: $ARCH"; exit 1 ;;
     esac
     
-    wget -q "https://github.com/p4gefau1t/trojan-go/releases/download/${TROJAN_GO_VERSION}/trojan-go-${TG_ARCH}.zip"
+    # Use curl with -L to follow redirects
+    curl -fsSL "https://github.com/p4gefau1t/trojan-go/releases/download/${TROJAN_GO_VERSION}/trojan-go-${TG_ARCH}.zip" -o "trojan-go-${TG_ARCH}.zip"
     unzip -o "trojan-go-${TG_ARCH}.zip" trojan-go
     chmod +x trojan-go
     mv trojan-go "${BIN_DIR}/"
