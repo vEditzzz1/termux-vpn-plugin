@@ -184,11 +184,10 @@ install_dnstt() {
 install_websocat() {
     cd /data/data/com.termux/files/usr/tmp
     WEBSOCAT_VERSION=$(curl -s https://api.github.com/repos/vi/websocat/releases/latest | grep '"tag_name"' | cut -d'"' -f4)
-    wget -q "https://github.com/vi/websocat/releases/download/${WEBSOCAT_VERSION}/websocat_arm64-unknown-linux-musl.gz"
-    gunzip -c websocat_arm64-unknown-linux-musl.gz > websocat
+    # Asset name is websocat.aarch64-unknown-linux-musl (not .gz)
+    wget -q "https://github.com/vi/websocat/releases/download/${WEBSOCAT_VERSION}/websocat.aarch64-unknown-linux-musl" -O websocat
     chmod +x websocat
     mv websocat "${BIN_DIR}/"
-    rm websocat_arm64-unknown-linux-musl.gz
 }
 
 build_wireguard_go() {
