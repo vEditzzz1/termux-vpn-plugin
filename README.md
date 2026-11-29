@@ -5,6 +5,8 @@
 [![License](https://img.shields.io/github/license/termux-vpn-plugin/termux-vpn-plugin)](LICENSE)
 [![Termux](https://img.shields.io/badge/Termux-Compatible-blue)](https://termux.dev)
 
+**Created by [vEditzzz](https://github.com/vEditzzz)**
+
 A complete **VPN server suite for Termux on Android** - no root required. Runs entirely in userspace with support for multiple modern VPN protocols.
 
 ## Features

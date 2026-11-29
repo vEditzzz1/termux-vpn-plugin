@@ -30,6 +30,7 @@ print_header() {
     echo -e "${CYAN}╔══════════════════════════════════════════════════════════════╗${NC}"
     echo -e "${CYAN}║${NC}  ${GREEN}Termux VPN Plugin${NC} v${PLUGIN_VERSION}                              ${CYAN}║${NC}"
     echo -e "${CYAN}║${NC}  Xray + WireGuard + Shadowsocks + Hysteria + Trojan + SSH   ${CYAN}║${NC}"
+    echo -e "${CYAN}║${NC}  ${YELLOW}Created by vEditzzz${NC}                                    ${CYAN}║${NC}"
     echo -e "${CYAN}╚══════════════════════════════════════════════════════════════╝${NC}"
     echo
 }

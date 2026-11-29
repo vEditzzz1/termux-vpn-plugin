@@ -23,6 +23,7 @@ NC='\033[0m'
 print_header() {
     echo -e "${CYAN}========================================${NC}"
     echo -e "${CYAN}  Termux VPN Plugin - Direct Install${NC}"
+    echo -e "${CYAN}  ${YELLOW}Created by vEditzzz${NC}"
     echo -e "${CYAN}========================================${NC}"
     echo
 }
