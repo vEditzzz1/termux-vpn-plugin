@@ -96,6 +96,12 @@ start_hysteria() {
         return 0
     fi
     
+    # Generate certificates if needed
+    if [ ! -f "${CONFIG_DIR}/cert.pem" ] || [ ! -f "${CONFIG_DIR}/key.pem" ]; then
+        echo "Generating certificates for Hysteria..."
+        generate_cert
+    fi
+    
     local HY_PORT=$(cat "${HOME_DIR}/.config/termux-vpn-plugin/ports/hysteria" 2>/dev/null || echo 8443)
     
     echo "Starting Hysteria 2 on port ${HY_PORT}..."

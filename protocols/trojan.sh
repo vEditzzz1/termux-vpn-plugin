@@ -117,6 +117,12 @@ start_trojan() {
         return 0
     fi
     
+    # Generate certificates if needed
+    if [ ! -f "${CONFIG_DIR}/cert.pem" ] || [ ! -f "${CONFIG_DIR}/key.pem" ]; then
+        echo "Generating certificates for Trojan..."
+        generate_cert
+    fi
+    
     local TR_PORT=$(cat "${HOME_DIR}/.config/termux-vpn-plugin/ports/trojan" 2>/dev/null || echo 9443)
     
     echo "Starting Trojan-Go on port ${TR_PORT}..."
