@@ -1,0 +1,71 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Termux:Boot auto-start script for VPN services
+# Place in ~/.termux/boot/start-vpn
+# Requires: Termux:Boot, Termux:API
+
+set -e
+
+LOG_FILE="/data/data/com.termux/files/home/vpn-boot.log"
+PID_DIR="/data/data/com.termux/files/home"
+
+# Redirect all output to log
+exec >> "$LOG_FILE" 2>&1
+
+echo "========================================"
+echo "$(date) - VPN Boot Start"
+echo "========================================"
+
+# Wait for network to be ready
+echo "Waiting for network..."
+for i in {1..30}; do
+    if ping -c 1 -W 1 8.8.8.8 >/dev/null 2>&1; then
+        echo "Network is up"
+        break
+    fi
+    sleep 2
+done
+
+# Wait for Termux to be fully initialized
+sleep 5
+
+# Start VPN services
+echo "Starting VPN services..."
+/data/data/com.termux/files/home/start-vpn.sh
+
+# Verify services started
+sleep 3
+
+check_service() {
+    local name=$1
+    local pidfile=$2
+    if [ -f "$pidfile" ] && kill -0 $(cat "$pidfile") 2>/dev/null; then
+        echo "✓ $name started (PID: $(cat "$pidfile"))"
+        return 0
+    else
+        echo "✗ $name FAILED to start"
+        return 1
+    fi
+}
+
+check_service "Xray" "$PID_DIR/xray.pid"
+check_service "Dropbear" "$PID_DIR/dropbear.pid"
+check_service "dnstt" "$PID_DIR/dnstt.pid"
+
+# Send notification via Termux:API
+if command -v termux-notification >/dev/null 2>&1; then
+    UUID=$(cat /data/data/com.termux/files/home/.config/xray/uuid 2>/dev/null || echo "unknown")
+    termux-notification \
+        --title "VPN Services Started" \
+        --content "Xray, Dropbear, SlowDNS running. UUID: ${UUID:0:8}..." \
+        --priority high \
+        --ongoing \
+        --id vpn_status
+fi
+
+# Acquire wake lock to keep services alive
+if command -v termux-wake-lock >/dev/null 2>&1; then
+    termux-wake-lock
+    echo "Wake lock acquired"
+fi
+
+echo "$(date) - VPN Boot Complete"
