@@ -20,10 +20,10 @@ install_trojan() {
     
     ARCH=$(uname -m)
     case $ARCH in
-        aarch64) TG_ARCH="linux_arm64" ;;
-        armv7l|armv8l) TG_ARCH="linux_arm" ;;
-        x86_64) TG_ARCH="linux_amd64" ;;
-        i686) TG_ARCH="linux_386" ;;
+        aarch64) TG_ARCH="linux-armv8" ;;
+        armv7l|armv8l) TG_ARCH="linux-arm" ;;
+        x86_64) TG_ARCH="linux-amd64" ;;
+        i686) TG_ARCH="linux-386" ;;
         *) echo "Unsupported architecture: $ARCH"; exit 1 ;;
     esac
     
