@@ -100,10 +100,10 @@ install_plugin() {
 
     # 2. Install dependencies
     echo -e "${BLUE}[2/10] Installing dependencies...${NC}"
-    # Note: openssh-tools not in Termux (use openssh), qrencode not in main repo
+    # Note: dropbear and openssh conflict in Termux - we use dropbear for SSH
     pkg install -y \
         curl wget unzip tar gzip bzip2 coreutils \
-        dropbear openssh screen tmux git \
+        dropbear screen tmux git \
         golang wireguard-tools python3 \
         jq rclone awscli  # For backup/restore
     
