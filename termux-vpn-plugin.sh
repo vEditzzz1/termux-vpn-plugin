@@ -99,6 +99,15 @@ show_credentials() {
     local WG_PUB=$(cat "${CONFIG_DIR}/wireguard/public.key" 2>/dev/null || echo "not configured")
     local IP=$(curl -s ifconfig.me 2>/dev/null || echo "YOUR_SERVER_IP")
     
+    # Read dynamic ports
+    local XRAY_PORT=$(cat "${CONFIG_DIR}/ports/xray" 2>/dev/null || echo 8080)
+    local SSH_PORT=$(cat "${CONFIG_DIR}/ports/ssh" 2>/dev/null || echo 2222)
+    local DNSTT_PORT=$(cat "${CONFIG_DIR}/ports/dnstt" 2>/dev/null || echo 5300)
+    local WG_PORT=$(cat "${CONFIG_DIR}/ports/wireguard" 2>/dev/null || echo 51820)
+    local SS_PORT=$(cat "${CONFIG_DIR}/ports/shadowsocks" 2>/dev/null || echo 8388)
+    local HY_PORT=$(cat "${CONFIG_DIR}/ports/hysteria" 2>/dev/null || echo 8443)
+    local TR_PORT=$(cat "${CONFIG_DIR}/ports/trojan" 2>/dev/null || echo 9443)
+    
     echo -e "${CYAN}╔══════════════════════════════════════════════════════════════╗${NC}"
     echo -e "${CYAN}║${NC}  ${GREEN}INSTALLATION COMPLETE - CREDENTIALS${NC}                      ${CYAN}║${NC}"
     echo -e "${CYAN}╠══════════════════════════════════════════════════════════════╣${NC}"
@@ -113,11 +122,13 @@ show_credentials() {
     echo -e "${CYAN}║${NC}  ${YELLOW}Trojan-Go:${NC}    $TR_PASS"
     echo -e "${CYAN}╠══════════════════════════════════════════════════════════════╣${NC}"
     echo -e "${CYAN}║${NC}  ${GREEN}CLIENT LINKS:${NC}"
-    echo -e "${CYAN}║${NC}  ${YELLOW}VLESS:${NC}     vless://$UUID@$IP:8080?type=ws&path=/vless&security=none#Termux-VLESS"
-    echo -e "${CYAN}║${NC}  ${YELLOW}Shadowsocks:${NC} ss://$(echo -n "2022-blake3-aes-256-gcm:$SS_PASS" | base64 -w0)@$IP:8388#Termux-SS"
-    echo -e "${CYAN}║${NC}  ${YELLOW}Hysteria 2:${NC}  hy2://$HY_PASS@$IP:8443?insecure=1#Termux-Hy2"
-    echo -e "${CYAN}║${NC}  ${YELLOW}Trojan:${NC}      trojan://$TR_PASS@$IP:9443?sni=termux-vpn-plugin&alpn=h2,http/1.1#Termux-Trojan"
-    echo -e "${CYAN}║${NC}  ${YELLOW}SlowDNS:${NC}     Server: $IP:5300 | PubKey: $DNSTT_PUB"
+    echo -e "${CYAN}║${NC}  ${YELLOW}VLESS:${NC}     vless://$UUID@$IP:$XRAY_PORT?type=ws&path=/vless&security=none#Termux-VLESS"
+    echo -e "${CYAN}║${NC}  ${YELLOW}Shadowsocks:${NC} ss://$(echo -n "2022-blake3-aes-256-gcm:$SS_PASS" | base64 -w0)@$IP:$SS_PORT#Termux-SS"
+    echo -e "${CYAN}║${NC}  ${YELLOW}Hysteria 2:${NC}  hy2://$HY_PASS@$IP:$HY_PORT?insecure=1#Termux-Hy2"
+    echo -e "${CYAN}║${NC}  ${YELLOW}Trojan:${NC}      trojan://$TR_PASS@$IP:$TR_PORT?sni=termux-vpn-plugin&alpn=h2,http/1.1#Termux-Trojan"
+    echo -e "${CYAN}║${NC}  ${YELLOW}SlowDNS:${NC}     Server: $IP:$DNSTT_PORT | PubKey: $DNSTT_PUB"
+    echo -e "${CYAN}║${NC}  ${YELLOW}WireGuard:${NC}   Endpoint: $IP:$WG_PORT"
+    echo -e "${CYAN}║${NC}  ${YELLOW}SSH:${NC}         ssh -p $SSH_PORT user@$IP"
     echo -e "${CYAN}╚══════════════════════════════════════════════════════════════╝${NC}"
     echo
 }
@@ -279,8 +290,75 @@ build_wireguard_go() {
     echo "wireguard-go built successfully"
 }
 
+# Port checker - finds available ports
+check_port() {
+    local port=$1
+    if ss -tuln 2>/dev/null | grep -q ":$port "; then
+        return 1  # Port in use
+    fi
+    return 0  # Port available
+}
+
+find_available_port() {
+    local start_port=$1
+    local port=$start_port
+    while ! check_port $port; do
+        port=$((port + 1))
+        if [ $port -gt 65535 ]; then
+            echo "ERROR: No available ports found"
+            return 1
+        fi
+    done
+    echo $port
+}
+
+# Auto-detect and assign available ports
+assign_ports() {
+    echo -e "${BLUE}Checking port availability...${NC}"
+    
+    # Default ports
+    XRAY_PORT=$(find_available_port 8080)
+    SSH_PORT=$(find_available_port 2222)
+    DNSTT_PORT=$(find_available_port 5300)
+    WG_PORT=$(find_available_port 51820)
+    SS_PORT=$(find_available_port 8388)
+    HY_PORT=$(find_available_port 8443)
+    TR_PORT=$(find_available_port 9443)
+    
+    # Store ports in config
+    echo "$XRAY_PORT" > "${CONFIG_DIR}/ports/xray"
+    echo "$SSH_PORT" > "${CONFIG_DIR}/ports/ssh"
+    echo "$DNSTT_PORT" > "${CONFIG_DIR}/ports/dnstt"
+    echo "$WG_PORT" > "${CONFIG_DIR}/ports/wireguard"
+    echo "$SS_PORT" > "${CONFIG_DIR}/ports/shadowsocks"
+    echo "$HY_PORT" > "${CONFIG_DIR}/ports/hysteria"
+    echo "$TR_PORT" > "${CONFIG_DIR}/ports/trojan"
+    
+    echo -e "${GREEN}Assigned ports:${NC}"
+    echo "  Xray:       $XRAY_PORT"
+    echo "  SSH:        $SSH_PORT"
+    echo "  SlowDNS:    $DNSTT_PORT"
+    echo "  WireGuard:  $WG_PORT"
+    echo "  Shadowsocks:$SS_PORT"
+    echo "  Hysteria 2: $HY_PORT"
+    echo "  Trojan-Go:  $TR_PORT"
+}
+
 create_configs() {
     mkdir -p "${CONFIG_DIR}/xray" "${CONFIG_DIR}/wireguard" "${CONFIG_DIR}/shadowsocks" "${CONFIG_DIR}/hysteria" "${CONFIG_DIR}/trojan"
+    mkdir -p "${CONFIG_DIR}/ports"
+
+    # Assign available ports
+    assign_ports
+    
+    # Read assigned ports
+    XRAY_PORT=$(cat "${CONFIG_DIR}/ports/xray")
+    SSH_PORT=$(cat "${CONFIG_DIR}/ports/ssh")
+    DNSTT_PORT=$(cat "${CONFIG_DIR}/ports/dnstt")
+    WG_PORT=$(cat "${CONFIG_DIR}/ports/wireguard")
+    SS_PORT=$(cat "${CONFIG_DIR}/ports/shadowsocks")
+    HY_PORT=$(cat "${CONFIG_DIR}/ports/hysteria")
+    TR_PORT=$(cat "${CONFIG_DIR}/ports/trojan")
 
     # Generate UUID for Xray
     if [ ! -f "${CONFIG_DIR}/xray/uuid" ]; then
@@ -294,7 +372,7 @@ create_configs() {
   "log": { "loglevel": "warning" },
   "inbounds": [
     {
-      "port": 8080,
+      "port": $XRAY_PORT,
       "protocol": "vless",
       "settings": {
         "clients": [{ "id": "$UUID", "flow": "xtls-rprx-vision" }],
@@ -322,7 +400,7 @@ EOF
 [Interface]
 PrivateKey = $PRIV_KEY
 Address = 10.0.0.1/24
-ListenPort = 51820
+ListenPort = $WG_PORT
 MTU = 1420
 EOF
 
@@ -347,53 +425,62 @@ create_scripts() {
 HOME_DIR="/data/data/com.termux/files/home"
 CONFIG_DIR="${HOME_DIR}/.config/termux-vpn-plugin"
 
+# Read dynamic ports
+XRAY_PORT=$(cat "${CONFIG_DIR}/ports/xray" 2>/dev/null || echo 8080)
+SSH_PORT=$(cat "${CONFIG_DIR}/ports/ssh" 2>/dev/null || echo 2222)
+DNSTT_PORT=$(cat "${CONFIG_DIR}/ports/dnstt" 2>/dev/null || echo 5300)
+WG_PORT=$(cat "${CONFIG_DIR}/ports/wireguard" 2>/dev/null || echo 51820)
+SS_PORT=$(cat "${CONFIG_DIR}/ports/shadowsocks" 2>/dev/null || echo 8388)
+HY_PORT=$(cat "${CONFIG_DIR}/ports/hysteria" 2>/dev/null || echo 8443)
+TR_PORT=$(cat "${CONFIG_DIR}/ports/trojan" 2>/dev/null || echo 9443)
+
 echo "Starting VPN services..."
 
 # Xray
-	nohup xray run -config "${CONFIG_DIR}/xray/config.json" > "${HOME_DIR}/xray.log" 2>&1 &
-	echo $! > "${HOME_DIR}/xray.pid"
+nohup xray run -config "${CONFIG_DIR}/xray/config.json" > "${HOME_DIR}/xray.log" 2>&1 &
+echo $! > "${HOME_DIR}/xray.pid"
 
-	# Dropbear SSH
-	nohup dropbear -F -p 2222 > "${HOME_DIR}/dropbear.log" 2>&1 &
-	echo $! > "${HOME_DIR}/dropbear.pid"
+# Dropbear SSH
+nohup dropbear -F -p ${SSH_PORT} > "${HOME_DIR}/dropbear.log" 2>&1 &
+echo $! > "${HOME_DIR}/dropbear.pid"
 
-	# dnstt (SlowDNS)
-	if [ ! -f "${HOME_DIR}/dnstt-server.key" ]; then
-	    dnstt-server -gen-key -privkey-file "${HOME_DIR}/dnstt-server.key" -pubkey-file "${HOME_DIR}/dnstt-server.pub"
-	fi
-	PUBKEY=$(cat "${HOME_DIR}/dnstt-server.pub")
-	nohup dnstt-server -udp :5300 -privkey-file "${HOME_DIR}/dnstt-server.key" dnst.example.com 127.0.0.1:2222 > "${HOME_DIR}/dnstt.log" 2>&1 &
-	echo $! > "${HOME_DIR}/dnstt.pid"
+# dnstt (SlowDNS)
+if [ ! -f "${HOME_DIR}/dnstt-server.key" ]; then
+    dnstt-server -gen-key -privkey-file "${HOME_DIR}/dnstt-server.key" -pubkey-file "${HOME_DIR}/dnstt-server.pub"
+fi
+PUBKEY=$(cat "${HOME_DIR}/dnstt-server.pub")
+nohup dnstt-server -udp :${DNSTT_PORT} -privkey-file "${HOME_DIR}/dnstt-server.key" dnst.example.com 127.0.0.1:${SSH_PORT} > "${HOME_DIR}/dnstt.log" 2>&1 &
+echo $! > "${HOME_DIR}/dnstt.pid"
 
-	# WireGuard
-	if [ -f "${HOME_DIR}/.config/termux-vpn-plugin/wireguard/enabled" ]; then
-	    bash "${HOME_DIR}/wg-start.sh"
-	fi
+# WireGuard
+if [ -f "${HOME_DIR}/.config/termux-vpn-plugin/wireguard/enabled" ]; then
+    bash "${HOME_DIR}/wg-start.sh"
+fi
 
-	# Shadowsocks
-	if [ -f "${HOME_DIR}/.config/termux-vpn-plugin/shadowsocks/enabled" ]; then
-	    bash "${HOME_DIR}/ss-start.sh"
-	fi
+# Shadowsocks
+if [ -f "${HOME_DIR}/.config/termux-vpn-plugin/shadowsocks/enabled" ]; then
+    bash "${HOME_DIR}/ss-start.sh"
+fi
 
-	# Hysteria
-	if [ -f "${HOME_DIR}/.config/termux-vpn-plugin/hysteria/enabled" ]; then
-	    bash "${HOME_DIR}/hy-start.sh"
-	fi
+# Hysteria
+if [ -f "${HOME_DIR}/.config/termux-vpn-plugin/hysteria/enabled" ]; then
+    bash "${HOME_DIR}/hy-start.sh"
+fi
 
-	# Trojan
-	if [ -f "${HOME_DIR}/.config/termux-vpn-plugin/trojan/enabled" ]; then
-	    bash "${HOME_DIR}/trojan-start.sh"
-	fi
+# Trojan
+if [ -f "${HOME_DIR}/.config/termux-vpn-plugin/trojan/enabled" ]; then
+    bash "${HOME_DIR}/trojan-start.sh"
+fi
 
-	# dnstt (SlowDNS)
-	if [ -f "${HOME_DIR}/.config/termux-vpn-plugin/dnstt/enabled" ]; then
-	    bash "${HOME_DIR}/dnstt-start.sh"
-	fi
+# dnstt (SlowDNS)
+if [ -f "${HOME_DIR}/.config/termux-vpn-plugin/dnstt/enabled" ]; then
+    bash "${HOME_DIR}/dnstt-start.sh"
+fi
 
-	echo "All services started!"
-	echo "Xray (VLESS+WS): port 8080"
-	echo "Dropbear SSH: port 2222"
-	echo "SlowDNS: port 5300 (pubkey: $PUBKEY)"
+echo "All services started!"
+echo "Xray (VLESS+WS): port ${XRAY_PORT}"
+echo "Dropbear SSH: port ${SSH_PORT}"
+echo "SlowDNS: port ${DNSTT_PORT} (pubkey: $PUBKEY)"
 STARTUP
 
     # Stop all services
@@ -595,6 +682,11 @@ WGPEER
     cat > "${HOME_DIR}/dnstt-start.sh" << 'DNSTTSTART'
 #!/data/data/com.termux/files/usr/bin/bash
 HOME_DIR="/data/data/com.termux/files/home"
+CONFIG_DIR="${HOME_DIR}/.config/termux-vpn-plugin"
+
+# Read dynamic ports
+SSH_PORT=$(cat "${CONFIG_DIR}/ports/ssh" 2>/dev/null || echo 2222)
+DNSTT_PORT=$(cat "${CONFIG_DIR}/ports/dnstt" 2>/dev/null || echo 5300)
 
 if [ -f "${HOME_DIR}/dnstt.pid" ] && kill -0 $(cat "${HOME_DIR}/dnstt.pid") 2>/dev/null; then
     echo "SlowDNS already running"
@@ -605,9 +697,9 @@ if [ ! -f "${HOME_DIR}/dnstt-server.key" ]; then
     dnstt-server -gen-key -privkey-file "${HOME_DIR}/dnstt-server.key" -pubkey-file "${HOME_DIR}/dnstt-server.pub"
 fi
 PUBKEY=$(cat "${HOME_DIR}/dnstt-server.pub")
-nohup dnstt-server -udp :5300 -privkey-file "${HOME_DIR}/dnstt-server.key" dnst.example.com 127.0.0.1:2222 > "${HOME_DIR}/dnstt.log" 2>&1 &
+nohup dnstt-server -udp :${DNSTT_PORT} -privkey-file "${HOME_DIR}/dnstt-server.key" dnst.example.com 127.0.0.1:${SSH_PORT} > "${HOME_DIR}/dnstt.log" 2>&1 &
 echo $! > "${HOME_DIR}/dnstt.pid"
-echo "SlowDNS started on port 5300 (pubkey: $PUBKEY)"
+echo "SlowDNS started on port ${DNSTT_PORT} (pubkey: $PUBKEY)"
 DNSTTSTART
 
     chmod +x "${HOME_DIR}"/start-vpn.sh "${HOME_DIR}"/stop-vpn.sh "${HOME_DIR}"/wg-*.sh "${HOME_DIR}"/ss-*.sh "${HOME_DIR}"/hy-*.sh "${HOME_DIR}"/trojan-*.sh "${HOME_DIR}"/dnstt-start.sh
