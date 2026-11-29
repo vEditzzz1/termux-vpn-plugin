@@ -199,7 +199,8 @@ build_wireguard_go() {
     fi
     cd wireguard-go
     git pull
-    GOOS=linux GOARCH=arm64 go build -o wireguard-go .
+    # Use GOFLAGS to work around cgo type mismatch in newer Go versions
+    GOOS=linux GOARCH=arm64 CGO_ENABLED=1 GOFLAGS="-ldflags=-s -w" go build -o wireguard-go .
     chmod +x wireguard-go
     mv wireguard-go "${BIN_DIR}/"
 }
