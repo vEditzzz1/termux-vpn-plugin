@@ -91,7 +91,7 @@ EOF
 # ============================================================================
 
 show_credentials() {
-    local show_real="${1:-false}"
+    local show_real="${1:-true}"
     
     local UUID=$(cat "${CONFIG_DIR}/xray/uuid" 2>/dev/null || echo "unknown")
     local SS_PASS=$(grep '"password"' "${CONFIG_DIR}/shadowsocks/config.json" 2>/dev/null | cut -d'"' -f4)
