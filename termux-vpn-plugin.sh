@@ -100,11 +100,15 @@ install_plugin() {
 
     # 2. Install dependencies
     echo -e "${BLUE}[2/10] Installing dependencies...${NC}"
+    # Note: openssh-tools not in Termux (use openssh), qrencode not in main repo
     pkg install -y \
         curl wget unzip tar gzip bzip2 coreutils \
-        dropbear openssh-tools screen tmux git \
-        golang wireguard-tools python3 qrencode \
+        dropbear openssh screen tmux git \
+        golang wireguard-tools python3 \
         jq rclone awscli  # For backup/restore
+    
+    # Try to install qrencode (may not be available)
+    pkg install -y qrencode 2>/dev/null || echo -e "${YELLOW}qrencode not available, QR codes will be skipped${NC}"
 
     # 3. Install Xray-core
     echo -e "${BLUE}[3/10] Installing Xray-core...${NC}"
@@ -914,7 +918,7 @@ wireguard_menu() {
             1) bash "${HOME_DIR}/wg-start.sh" ;;
             2) bash "${HOME_DIR}/wg-stop.sh" ;;
             3) bash "${HOME_DIR}/wg-add-peer.sh" ;;
-            4) bash "${HOME_DIR}/wg-gen-client.sh" | qrencode -t ANSIUTF8 ;;
+            4) bash "${HOME_DIR}/wg-gen-client.sh" | { command -v qrencode >/dev/null 2>&1 && qrencode -t ANSIUTF8 || cat; } ;;
             5) cat "${CONFIG_DIR}/wireguard/wg0.conf" ;;
             6) grep -A5 '^\[Peer\]' "${CONFIG_DIR}/wireguard/wg0.conf" | grep -E '^(#|PublicKey|AllowedIPs|Endpoint)' ;;
             0) return ;;
