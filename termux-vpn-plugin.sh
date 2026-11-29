@@ -290,6 +290,14 @@ EOF
     bash "${PROTOCOLS_DIR}/shadowsocks.sh" config
     bash "${PROTOCOLS_DIR}/hysteria.sh" config
     bash "${PROTOCOLS_DIR}/trojan.sh" config
+
+    # Create enabled flags for all protocols by default
+    mkdir -p "${CONFIG_DIR}/wireguard" "${CONFIG_DIR}/shadowsocks" "${CONFIG_DIR}/hysteria" "${CONFIG_DIR}/trojan" "${CONFIG_DIR}/dnstt"
+    touch "${CONFIG_DIR}/wireguard/enabled"
+    touch "${CONFIG_DIR}/shadowsocks/enabled"
+    touch "${CONFIG_DIR}/hysteria/enabled"
+    touch "${CONFIG_DIR}/trojan/enabled"
+    touch "${CONFIG_DIR}/dnstt/enabled"
 }
 
 create_scripts() {
@@ -302,45 +310,50 @@ CONFIG_DIR="${HOME_DIR}/.config/termux-vpn-plugin"
 echo "Starting VPN services..."
 
 # Xray
-nohup xray run -config "${CONFIG_DIR}/xray/config.json" > "${HOME_DIR}/xray.log" 2>&1 &
-echo $! > "${HOME_DIR}/xray.pid"
+	nohup xray run -config "${CONFIG_DIR}/xray/config.json" > "${HOME_DIR}/xray.log" 2>&1 &
+	echo $! > "${HOME_DIR}/xray.pid"
 
-# Dropbear SSH
-nohup dropbear -F -E -p 2222 > "${HOME_DIR}/dropbear.log" 2>&1 &
-echo $! > "${HOME_DIR}/dropbear.pid"
+	# Dropbear SSH
+	nohup dropbear -F -p 2222 > "${HOME_DIR}/dropbear.log" 2>&1 &
+	echo $! > "${HOME_DIR}/dropbear.pid"
 
-# dnstt (SlowDNS)
-if [ ! -f "${HOME_DIR}/dnstt-server.key" ]; then
-    dnstt-server -gen-key -privkey-file "${HOME_DIR}/dnstt-server.key" -pubkey-file "${HOME_DIR}/dnstt-server.pub"
-fi
-PUBKEY=$(cat "${HOME_DIR}/dnstt-server.pub")
-nohup dnstt-server -privkey-file "${HOME_DIR}/dnstt-server.key" -listen :5300 -forward 127.0.0.1:2222 > "${HOME_DIR}/dnstt.log" 2>&1 &
-echo $! > "${HOME_DIR}/dnstt.pid"
+	# dnstt (SlowDNS)
+	if [ ! -f "${HOME_DIR}/dnstt-server.key" ]; then
+	    dnstt-server -gen-key -privkey-file "${HOME_DIR}/dnstt-server.key" -pubkey-file "${HOME_DIR}/dnstt-server.pub"
+	fi
+	PUBKEY=$(cat "${HOME_DIR}/dnstt-server.pub")
+	nohup dnstt-server -udp :5300 -privkey-file "${HOME_DIR}/dnstt-server.key" dnst.example.com 127.0.0.1:2222 > "${HOME_DIR}/dnstt.log" 2>&1 &
+	echo $! > "${HOME_DIR}/dnstt.pid"
 
-# WireGuard (if enabled)
-if [ -f "${HOME_DIR}/.config/termux-vpn-plugin/wireguard/enabled" ]; then
-    bash "${HOME_DIR}/wg-start.sh"
-fi
+	# WireGuard
+	if [ -f "${HOME_DIR}/.config/termux-vpn-plugin/wireguard/enabled" ]; then
+	    bash "${HOME_DIR}/wg-start.sh"
+	fi
 
-# Shadowsocks (if enabled)
-if [ -f "${HOME_DIR}/.config/termux-vpn-plugin/shadowsocks/enabled" ]; then
-    bash "${HOME_DIR}/ss-start.sh"
-fi
+	# Shadowsocks
+	if [ -f "${HOME_DIR}/.config/termux-vpn-plugin/shadowsocks/enabled" ]; then
+	    bash "${HOME_DIR}/ss-start.sh"
+	fi
 
-# Hysteria (if enabled)
-if [ -f "${HOME_DIR}/.config/termux-vpn-plugin/hysteria/enabled" ]; then
-    bash "${HOME_DIR}/hy-start.sh"
-fi
+	# Hysteria
+	if [ -f "${HOME_DIR}/.config/termux-vpn-plugin/hysteria/enabled" ]; then
+	    bash "${HOME_DIR}/hy-start.sh"
+	fi
 
-# Trojan (if enabled)
-if [ -f "${HOME_DIR}/.config/termux-vpn-plugin/trojan/enabled" ]; then
-    bash "${HOME_DIR}/trojan-start.sh"
-fi
+	# Trojan
+	if [ -f "${HOME_DIR}/.config/termux-vpn-plugin/trojan/enabled" ]; then
+	    bash "${HOME_DIR}/trojan-start.sh"
+	fi
 
-echo "Core services started!"
-echo "Xray (VLESS+WS): port 8080"
-echo "Dropbear SSH: port 2222"
-echo "SlowDNS: port 5300 (pubkey: $PUBKEY)"
+	# dnstt (SlowDNS)
+	if [ -f "${HOME_DIR}/.config/termux-vpn-plugin/dnstt/enabled" ]; then
+	    bash "${HOME_DIR}/dnstt-start.sh"
+	fi
+
+	echo "All services started!"
+	echo "Xray (VLESS+WS): port 8080"
+	echo "Dropbear SSH: port 2222"
+	echo "SlowDNS: port 5300 (pubkey: $PUBKEY)"
 STARTUP
 
     # Stop all services
@@ -428,7 +441,7 @@ fi
 
 nohup hysteria server -c "${CONFIG_DIR}/hysteria/config.yaml" > "/data/data/com.termux/files/home/hysteria.log" 2>&1 &
 echo $! > "/data/data/com.termux/files/home/hysteria.pid"
-echo "Hysteria 2 started on port 443"
+echo "Hysteria 2 started on port 8443"
 HYSTART
 
     cat > "${HOME_DIR}/hy-stop.sh" << 'HYSTOP'
@@ -451,7 +464,7 @@ fi
 
 nohup trojan-go -config "${CONFIG_DIR}/trojan/config.json" > "/data/data/com.termux/files/home/trojan.log" 2>&1 &
 echo $! > "/data/data/com.termux/files/home/trojan.pid"
-echo "Trojan-Go started on port 443"
+echo "Trojan-Go started on port 9443"
 TRSTART
 
     cat > "${HOME_DIR}/trojan-stop.sh" << 'TRSTOP'
@@ -538,7 +551,26 @@ else
 fi
 WGPEER
 
-    chmod +x "${HOME_DIR}"/start-vpn.sh "${HOME_DIR}"/stop-vpn.sh "${HOME_DIR}"/wg-*.sh "${HOME_DIR}"/ss-*.sh "${HOME_DIR}"/hy-*.sh "${HOME_DIR}"/trojan-*.sh
+    # dnstt start script
+    cat > "${HOME_DIR}/dnstt-start.sh" << 'DNSTTSTART'
+#!/data/data/com.termux/files/usr/bin/bash
+HOME_DIR="/data/data/com.termux/files/home"
+
+if [ -f "${HOME_DIR}/dnstt.pid" ] && kill -0 $(cat "${HOME_DIR}/dnstt.pid") 2>/dev/null; then
+    echo "SlowDNS already running"
+    exit 0
+fi
+
+if [ ! -f "${HOME_DIR}/dnstt-server.key" ]; then
+    dnstt-server -gen-key -privkey-file "${HOME_DIR}/dnstt-server.key" -pubkey-file "${HOME_DIR}/dnstt-server.pub"
+fi
+PUBKEY=$(cat "${HOME_DIR}/dnstt-server.pub")
+nohup dnstt-server -udp :5300 -privkey-file "${HOME_DIR}/dnstt-server.key" dnst.example.com 127.0.0.1:2222 > "${HOME_DIR}/dnstt.log" 2>&1 &
+echo $! > "${HOME_DIR}/dnstt.pid"
+echo "SlowDNS started on port 5300 (pubkey: $PUBKEY)"
+DNSTTSTART
+
+    chmod +x "${HOME_DIR}"/start-vpn.sh "${HOME_DIR}"/stop-vpn.sh "${HOME_DIR}"/wg-*.sh "${HOME_DIR}"/ss-*.sh "${HOME_DIR}"/hy-*.sh "${HOME_DIR}"/trojan-*.sh "${HOME_DIR}"/dnstt-start.sh
 }
 
 setup_autostart() {
