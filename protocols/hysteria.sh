@@ -15,9 +15,6 @@ install_hysteria() {
     
     cd /data/data/com.termux/files/usr/tmp
     
-    # Get latest version from HyNetworks/hysteria
-    HYSTERIA_VERSION=$(curl -s https://api.github.com/repos/HyNetworks/hysteria/releases/latest | grep '"tag_name"' | cut -d'"' -f4)
-    
     ARCH=$(uname -m)
     case $ARCH in
         aarch64) HY_ASSET="hysteria-linux-arm64" ;;
@@ -27,6 +24,9 @@ install_hysteria() {
         *) echo "Unsupported architecture: $ARCH"; exit 1 ;;
     esac
     
+    # Get latest version from HyNetworks/hysteria
+    HYSTERIA_VERSION=$(curl -s https://api.github.com/repos/HyNetworks/hysteria/releases/latest | grep '"tag_name"' | cut -d'"' -f4)
+    
     # Download direct binary (not tar.gz)
     curl -fsSL "https://github.com/HyNetworks/hysteria/releases/download/${HYSTERIA_VERSION}/${HY_ASSET}" -o hysteria
     chmod +x hysteria
@@ -35,29 +35,18 @@ install_hysteria() {
     echo "Hysteria ${HYSTERIA_VERSION} installed"
 }
 
-generate_cert() {
-    mkdir -p "${CONFIG_DIR}"
-    
-    if [ ! -f "${CONFIG_DIR}/cert.pem" ] || [ ! -f "${CONFIG_DIR}/key.pem" ]; then
-        echo "Generating self-signed certificate..."
-        openssl req -x509 -newkey rsa:2048 -nodes -keyout "${CONFIG_DIR}/key.pem" \
-            -out "${CONFIG_DIR}/cert.pem" -days 3650 \
-            -subj "/CN=termux-vpn-plugin" \
-            -addext "subjectAltName=IP:127.0.0.1,DNS:localhost"
-        echo "Certificate generated"
-    fi
-}
-
 create_config() {
     mkdir -p "${CONFIG_DIR}"
-    generate_cert
+    
+    # Get dynamic port
+    local HY_PORT=$(cat "${HOME_DIR}/.config/termux-vpn-plugin/ports/hysteria" 2>/dev/null || echo 8443)
     
     if [ ! -f "${CONFIG_DIR}/config.yaml" ]; then
         # Generate random password
-        PASSWORD=$(openssl rand -base64 32 | tr -d "=+/" | cut -c1-32)
+        PASSWORD=$(openssl rand -base64 32)
         
         cat > "${CONFIG_DIR}/config.yaml" << EOF
-listen: :443
+listen: :${HY_PORT}
 
 auth:
   type: password
@@ -80,13 +69,21 @@ bandwidth:
 ignoreClientBandwidth: false
 disableUDP: false
 udpIdleTimeout: 60s
-
-# Obfuscation (optional)
-# obfuscate:
-#   type: salamander
-#   password: obfs_password_here
 EOF
         echo "Generated config with password: ${PASSWORD}"
+    fi
+}
+
+generate_cert() {
+    mkdir -p "${CONFIG_DIR}"
+    
+    if [ ! -f "${CONFIG_DIR}/cert.pem" ] || [ ! -f "${CONFIG_DIR}/key.pem" ]; then
+        echo "Generating self-signed certificate..."
+        openssl req -x509 -newkey rsa:2048 -nodes -keyout "${CONFIG_DIR}/key.pem" \
+            -out "${CONFIG_DIR}/cert.pem" -days 3650 \
+            -subj "/CN=termux-vpn-plugin" \
+            -addext "subjectAltName=IP:127.0.0.1,DNS:localhost"
+        echo "Certificate generated"
     fi
 }
 
@@ -99,13 +96,15 @@ start_hysteria() {
         return 0
     fi
     
-    echo "Starting Hysteria 2 on port 443..."
+    local HY_PORT=$(cat "${HOME_DIR}/.config/termux-vpn-plugin/ports/hysteria" 2>/dev/null || echo 8443)
+    
+    echo "Starting Hysteria 2 on port ${HY_PORT}..."
     nohup hysteria server -c "${CONFIG_DIR}/config.yaml" > "${logfile}" 2>&1 &
     echo $! > "${pidfile}"
     sleep 2
     
     if kill -0 $(cat "${pidfile}") 2>/dev/null; then
-        echo "Hysteria started (PID: $(cat "${pidfile}"))"
+        echo "Hysteria 2 started on port ${HY_PORT}"
     else
         echo "Failed to start Hysteria"
         cat "${logfile}"
@@ -125,7 +124,21 @@ stop_hysteria() {
     fi
 }
 
-show_hy_link() {
+restart_hysteria() {
+    stop_hysteria
+    sleep 1
+    start_hysteria
+}
+
+show_status() {
+    if [ -f "${HOME_DIR}/hysteria.pid" ] && kill -0 $(cat "${HOME_DIR}/hysteria.pid") 2>/dev/null; then
+        echo "Hysteria 2: RUNNING (PID: $(cat "${HOME_DIR}/hysteria.pid"))"
+    else
+        echo "Hysteria 2: STOPPED"
+    fi
+}
+
+show_link() {
     local config="${CONFIG_DIR}/config.yaml"
     if [ ! -f "${config}" ]; then
         echo "Config not found"
@@ -135,13 +148,9 @@ show_hy_link() {
     local password=$(grep 'password:' "${config}" | head -1 | awk '{print $2}')
     local port=$(grep 'listen:' "${config}" | awk -F: '{print $2}')
     local ip=$(curl -s ifconfig.me 2>/dev/null || echo "YOUR_SERVER_IP")
-    local obfs=$(grep -A1 'obfuscate:' "${config}" | grep 'password:' | awk '{print $2}' || echo "")
     
-    # Hysteria 2 URI format: hy2://password@ip:port?insecure=1&obfs=salamander&obfs-password=xxx#name
+    # Hysteria 2 URI format: hy2://password@ip:port?insecure=1#name
     local hy_link="hy2://${password}@${ip}:${port}?insecure=1#Termux-Hysteria2"
-    if [ -n "${obfs}" ]; then
-        hy_link="${hy_link}&obfs=salamander&obfs-password=${obfs}"
-    fi
     
     echo "Hysteria 2 Link:"
     echo "${hy_link}"
@@ -158,14 +167,8 @@ case "${1:-}" in
     config) create_config ;;
     start) start_hysteria ;;
     stop) stop_hysteria ;;
-    restart) stop_hysteria; sleep 1; start_hysteria ;;
-    status)
-        if [ -f "${HOME_DIR}/hysteria.pid" ] && kill -0 $(cat "${HOME_DIR}/hysteria.pid") 2>/dev/null; then
-            echo "Hysteria 2: RUNNING (PID: $(cat "${HOME_DIR}/hysteria.pid"))"
-        else
-            echo "Hysteria 2: STOPPED"
-        fi
-        ;;
-    link) show_hy_link ;;
+    restart) restart_hysteria ;;
+    status) show_status ;;
+    link) show_link ;;
     *) echo "Usage: $0 {install|config|start|stop|restart|status|link}" ;;
 esac

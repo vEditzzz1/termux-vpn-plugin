@@ -41,8 +41,8 @@ create_config() {
     mkdir -p "${CONFIG_DIR}"
     
     if [ ! -f "${CONFIG_DIR}/config.json" ]; then
-        # Generate random password
-        PASSWORD=$(openssl rand -base64 32 | tr -d "=+/" | cut -c1-43)
+        # Generate random 32-byte password (base64 = 44 chars for 2022-blake3-aes-256-gcm)
+        PASSWORD=$(openssl rand -base64 32)
         
         cat > "${CONFIG_DIR}/config.json" << EOF
 {
@@ -95,7 +95,21 @@ stop_shadowsocks() {
     fi
 }
 
-show_ss_link() {
+restart_shadowsocks() {
+    stop_shadowsocks
+    sleep 1
+    start_shadowsocks
+}
+
+show_status() {
+    if [ -f "${HOME_DIR}/shadowsocks.pid" ] && kill -0 $(cat "${HOME_DIR}/shadowsocks.pid") 2>/dev/null; then
+        echo "Shadowsocks: RUNNING (PID: $(cat "${HOME_DIR}/shadowsocks.pid"))"
+    else
+        echo "Shadowsocks: STOPPED"
+    fi
+}
+
+show_link() {
     local config="${CONFIG_DIR}/config.json"
     if [ ! -f "${config}" ]; then
         echo "Config not found"
@@ -126,14 +140,8 @@ case "${1:-}" in
     config) create_config ;;
     start) start_shadowsocks ;;
     stop) stop_shadowsocks ;;
-    restart) stop_shadowsocks; sleep 1; start_shadowsocks ;;
-    status)
-        if [ -f "${HOME_DIR}/shadowsocks.pid" ] && kill -0 $(cat "${HOME_DIR}/shadowsocks.pid") 2>/dev/null; then
-            echo "Shadowsocks: RUNNING (PID: $(cat "${HOME_DIR}/shadowsocks.pid"))"
-        else
-            echo "Shadowsocks: STOPPED"
-        fi
-        ;;
-    link) show_ss_link ;;
+    restart) restart_shadowsocks ;;
+    status) show_status ;;
+    link) show_link ;;
     *) echo "Usage: $0 {install|config|start|stop|restart|status|link}" ;;
 esac

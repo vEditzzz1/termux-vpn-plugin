@@ -536,31 +536,15 @@ STOPDOWN
 #!/data/data/com.termux/files/usr/bin/bash
 CONFIG_DIR="/data/data/com.termux/files/home/.config/termux-vpn-plugin"
 
-if [ -f "/data/data/com.termux/files/home/wireguard.pid" ] && kill -0 $(cat "/data/data/com.termux/files/home/wireguard.pid") 2>/dev/null; then
-    echo "WireGuard already running"
-    exit 0
-fi
-
-wireguard-go -f wg0 > "/data/data/com.termux/files/home/wireguard.log" 2>&1 &
-WG_GO_PID=$!
-echo $WG_GO_PID > "/data/data/com.termux/files/home/wireguard.pid"
-
-sleep 2
-wg setconf wg0 "${CONFIG_DIR}/wireguard/wg0.conf"
-ip link set wg0 up 2>/dev/null || true
-ip route add 10.0.0.0/24 dev wg0 2>/dev/null || true
-
-echo "WireGuard started on wg0 (10.0.0.1/24)"
+echo "WireGuard requires root/kernel TUN support - not available in Termux without root"
+echo "Config generated at ${CONFIG_DIR}/wireguard/wg0.conf for use on other devices"
+echo "To use WireGuard, run this config on a rooted device or VPS with kernel WireGuard support"
+exit 0
 WGSTART
 
     cat > "${HOME_DIR}/wg-stop.sh" << 'WGSTOP'
 #!/data/data/com.termux/files/usr/bin/bash
-if [ -f "/data/data/com.termux/files/home/wireguard.pid" ]; then
-    kill $(cat "/data/data/com.termux/files/home/wireguard.pid") 2>/dev/null
-    rm "/data/data/com.termux/files/home/wireguard.pid"
-fi
-ip link delete wg0 2>/dev/null || true
-echo "WireGuard stopped"
+echo "WireGuard not running in Termux (requires root/kernel TUN support)"
 WGSTOP
 
     cat > "${HOME_DIR}/ss-start.sh" << 'SSSTART'
@@ -899,11 +883,7 @@ protocol_wg() {
         stop) bash "${HOME_DIR}/wg-stop.sh" ;;
         restart) bash "${HOME_DIR}/wg-stop.sh"; sleep 1; bash "${HOME_DIR}/wg-start.sh" ;;
         status)
-            if [ -f "${HOME_DIR}/wireguard.pid" ] && kill -0 $(cat "${HOME_DIR}/wireguard.pid") 2>/dev/null; then
-                echo "WireGuard: RUNNING (PID: $(cat "${HOME_DIR}/wireguard.pid"))"
-            else
-                echo "WireGuard: STOPPED"
-            fi
+            echo "WireGuard: Requires Root (TUN not available in Termux)"
             ;;
         add-peer) bash "${HOME_DIR}/wg-add-peer.sh" ;;
         gen-client) bash "${HOME_DIR}/wg-gen-client.sh" ;;
@@ -1133,28 +1113,25 @@ wireguard_menu() {
         if [ -f "${HOME_DIR}/wireguard.pid" ] && kill -0 $(cat "${HOME_DIR}/wireguard.pid") 2>/dev/null; then
             echo -e "│ ${GREEN}●${NC} WireGuard : ${GREEN}RUNNING${NC} (PID: $(cat "${HOME_DIR}/wireguard.pid"))"
         else
-            echo -e "│ ${RED}●${NC} WireGuard : ${RED}STOPPED${NC}"
+            echo -e "│ ${YELLOW}●${NC} WireGuard : ${YELLOW}Requires Root${NC}"
         fi
         echo
 
         echo -e "${CYAN}┌─ WireGuard Menu ───────────────────────────────────────────┐${NC}"
-        echo -e "│ ${YELLOW}1${NC}  Start WireGuard"
-        echo -e "│ ${YELLOW}2${NC}  Stop WireGuard"
-        echo -e "│ ${YELLOW}3${NC}  Add Peer"
-        echo -e "│ ${YELLOW}4${NC}  Generate Client Config + QR"
-        echo -e "│ ${YELLOW}5${NC}  View Config"
-        echo -e "│ ${YELLOW}6${NC}  List Peers"
+        echo -e "│ ${YELLOW}1${NC}  Generate Client Config + QR"
+        echo -e "│ ${YELLOW}2${NC}  View Config"
+        echo -e "│ ${YELLOW}3${NC}  List Peers"
+        echo -e "│ ${YELLOW}4${NC}  Add Peer (for use on other devices)"
+        echo -e "│ ${RED}*${NC}  WireGuard requires root/kernel TUN - not available in Termux"
         echo -e "│ ${YELLOW}0${NC}  Back"
         echo -e "${CYAN}└────────────────────────────────────────────────────────────┘${NC}"
-        read -p "Select [0-6]: " wg_choice
+        read -p "Select [0-4]: " wg_choice
 
         case $wg_choice in
-            1) bash "${HOME_DIR}/wg-start.sh" ;;
-            2) bash "${HOME_DIR}/wg-stop.sh" ;;
-            3) bash "${HOME_DIR}/wg-add-peer.sh" ;;
-            4) bash "${HOME_DIR}/wg-gen-client.sh" | { command -v qrencode >/dev/null 2>&1 && qrencode -t ANSIUTF8 || cat; } ;;
-            5) cat "${CONFIG_DIR}/wireguard/wg0.conf" ;;
-            6) grep -A5 '^\[Peer\]' "${CONFIG_DIR}/wireguard/wg0.conf" | grep -E '^(#|PublicKey|AllowedIPs|Endpoint)' ;;
+            1) bash "${HOME_DIR}/wg-gen-client.sh" | { command -v qrencode >/dev/null 2>&1 && qrencode -t ANSIUTF8 || cat; } ;;
+            2) cat "${CONFIG_DIR}/wireguard/wg0.conf" ;;
+            3) grep -A5 '^\[Peer\]' "${CONFIG_DIR}/wireguard/wg0.conf" | grep -E '^(#|PublicKey|AllowedIPs|Endpoint)' ;;
+            4) bash "${HOME_DIR}/wg-add-peer.sh" ;;
             0) return ;;
             *) echo -e "${RED}Invalid${NC}" ;;
         esac

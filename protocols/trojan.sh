@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# Trojan-Go / Trojan setup for Termux
+# Trojan-Go setup for Termux
 # Part of termux-vpn-plugin
 
 set -e
@@ -27,7 +27,6 @@ install_trojan() {
         *) echo "Unsupported architecture: $ARCH"; exit 1 ;;
     esac
     
-    # Use curl with -L to follow redirects
     curl -fsSL "https://github.com/p4gefau1t/trojan-go/releases/download/${TROJAN_GO_VERSION}/trojan-go-${TG_ARCH}.zip" -o "trojan-go-${TG_ARCH}.zip"
     unzip -o "trojan-go-${TG_ARCH}.zip" trojan-go
     chmod +x trojan-go
@@ -37,34 +36,23 @@ install_trojan() {
     echo "Trojan-Go ${TROJAN_GO_VERSION} installed"
 }
 
-generate_cert() {
-    mkdir -p "${CONFIG_DIR}"
-    
-    if [ ! -f "${CONFIG_DIR}/cert.pem" ] || [ ! -f "${CONFIG_DIR}/key.pem" ]; then
-        echo "Generating self-signed certificate..."
-        openssl req -x509 -newkey rsa:2048 -nodes -keyout "${CONFIG_DIR}/key.pem" \
-            -out "${CONFIG_DIR}/cert.pem" -days 3650 \
-            -subj "/CN=termux-vpn-plugin" \
-            -addext "subjectAltName=IP:127.0.0.1,DNS:localhost"
-        echo "Certificate generated"
-    fi
-}
-
 create_config() {
     mkdir -p "${CONFIG_DIR}"
-    generate_cert
+    
+    # Get dynamic port
+    local TR_PORT=$(cat "${HOME_DIR}/.config/termux-vpn-plugin/ports/trojan" 2>/dev/null || echo 9443)
     
     if [ ! -f "${CONFIG_DIR}/config.json" ]; then
         # Generate random password
-        PASSWORD=$(openssl rand -base64 32 | tr -d "=+/" | cut -c1-32)
+        PASSWORD=$(openssl rand -base64 32)
         
         cat > "${CONFIG_DIR}/config.json" << EOF
 {
   "run_type": "server",
   "local_addr": "0.0.0.0",
-  "local_port": 443,
+  "local_port": ${TR_PORT},
   "remote_addr": "127.0.0.1",
-  "remote_port": 80,
+  "remote_port": 8080,
   "password": ["${PASSWORD}"],
   "log_level": 1,
   "ssl": {
@@ -107,6 +95,19 @@ EOF
     fi
 }
 
+generate_cert() {
+    mkdir -p "${CONFIG_DIR}"
+    
+    if [ ! -f "${CONFIG_DIR}/cert.pem" ] || [ ! -f "${CONFIG_DIR}/key.pem" ]; then
+        echo "Generating self-signed certificate..."
+        openssl req -x509 -newkey rsa:2048 -nodes -keyout "${CONFIG_DIR}/key.pem" \
+            -out "${CONFIG_DIR}/cert.pem" -days 3650 \
+            -subj "/CN=termux-vpn-plugin" \
+            -addext "subjectAltName=IP:127.0.0.1,DNS:localhost"
+        echo "Certificate generated"
+    fi
+}
+
 start_trojan() {
     local pidfile="${HOME_DIR}/trojan.pid"
     local logfile="${HOME_DIR}/trojan.log"
@@ -116,13 +117,15 @@ start_trojan() {
         return 0
     fi
     
-    echo "Starting Trojan-Go on port 443..."
+    local TR_PORT=$(cat "${HOME_DIR}/.config/termux-vpn-plugin/ports/trojan" 2>/dev/null || echo 9443)
+    
+    echo "Starting Trojan-Go on port ${TR_PORT}..."
     nohup trojan-go -config "${CONFIG_DIR}/config.json" > "${logfile}" 2>&1 &
     echo $! > "${pidfile}"
     sleep 1
     
     if kill -0 $(cat "${pidfile}") 2>/dev/null; then
-        echo "Trojan started (PID: $(cat "${pidfile}"))"
+        echo "Trojan-Go started on port ${TR_PORT}"
     else
         echo "Failed to start Trojan"
         cat "${logfile}"
@@ -142,7 +145,21 @@ stop_trojan() {
     fi
 }
 
-show_trojan_link() {
+restart_trojan() {
+    stop_trojan
+    sleep 1
+    start_trojan
+}
+
+show_status() {
+    if [ -f "${HOME_DIR}/trojan.pid" ] && kill -0 $(cat "${HOME_DIR}/trojan.pid") 2>/dev/null; then
+        echo "Trojan: RUNNING (PID: $(cat "${HOME_DIR}/trojan.pid"))"
+    else
+        echo "Trojan: STOPPED"
+    fi
+}
+
+show_link() {
     local config="${CONFIG_DIR}/config.json"
     if [ ! -f "${config}" ]; then
         echo "Config not found"
@@ -152,7 +169,6 @@ show_trojan_link() {
     local password=$(grep '"password"' "${config}" | head -1 | sed 's/.*"\(.*\)".*/\1/')
     local port=$(grep '"local_port"' "${config}" | sed 's/[^0-9]*//g')
     local ip=$(curl -s ifconfig.me 2>/dev/null || echo "YOUR_SERVER_IP")
-    local sni=$(grep -A5 '"ssl"' "${config}" | grep '"alpn"' | head -1 || echo "")
     
     # Trojan URI format: trojan://password@ip:port?sni=xxx&alpn=h2/1#name
     local trojan_link="trojan://${password}@${ip}:${port}?sni=termux-vpn-plugin&alpn=h2,http/1.1#Termux-Trojan"
@@ -172,14 +188,8 @@ case "${1:-}" in
     config) create_config ;;
     start) start_trojan ;;
     stop) stop_trojan ;;
-    restart) stop_trojan; sleep 1; start_trojan ;;
-    status)
-        if [ -f "${HOME_DIR}/trojan.pid" ] && kill -0 $(cat "${HOME_DIR}/trojan.pid") 2>/dev/null; then
-            echo "Trojan: RUNNING (PID: $(cat "${HOME_DIR}/trojan.pid"))"
-        else
-            echo "Trojan: STOPPED"
-        fi
-        ;;
-    link) show_trojan_link ;;
+    restart) restart_trojan ;;
+    status) show_status ;;
+    link) show_link ;;
     *) echo "Usage: $0 {install|config|start|stop|restart|status|link}" ;;
 esac
