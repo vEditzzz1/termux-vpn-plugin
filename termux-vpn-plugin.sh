@@ -1328,6 +1328,7 @@ main() {
         uuid) regenerate_uuid ;;
         update) update_components ;;
         uninstall) uninstall_plugin ;;
+        credentials) shift; show_credentials_real "$@" ;;
         
         # Protocol commands
         xray) shift; protocol_xray "$@" ;;
