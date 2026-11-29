@@ -101,6 +101,12 @@ install_plugin() {
     # 2. Install dependencies
     echo -e "${BLUE}[2/10] Installing dependencies...${NC}"
     # Note: dropbear and openssh conflict in Termux - we use dropbear for SSH
+    # Remove openssh if present (conflicts with dropbear)
+    if pkg list-installed | grep -q '^openssh/'; then
+        echo -e "${YELLOW}Removing openssh (conflicts with dropbear)...${NC}"
+        pkg uninstall -y openssh 2>/dev/null || true
+    fi
+    
     pkg install -y \
         curl wget unzip tar gzip bzip2 coreutils \
         dropbear screen tmux git \
