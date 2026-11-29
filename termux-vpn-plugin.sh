@@ -91,6 +91,8 @@ EOF
 # ============================================================================
 
 show_credentials() {
+    local show_real="${1:-false}"
+    
     local UUID=$(cat "${CONFIG_DIR}/xray/uuid" 2>/dev/null || echo "unknown")
     local SS_PASS=$(grep '"password"' "${CONFIG_DIR}/shadowsocks/config.json" 2>/dev/null | cut -d'"' -f4)
     local HY_PASS=$(grep 'password:' "${CONFIG_DIR}/hysteria/config.yaml" 2>/dev/null | awk '{print $2}')
@@ -108,29 +110,56 @@ show_credentials() {
     local HY_PORT=$(cat "${CONFIG_DIR}/ports/hysteria" 2>/dev/null || echo 8443)
     local TR_PORT=$(cat "${CONFIG_DIR}/ports/trojan" 2>/dev/null || echo 9443)
     
+    # Mask sensitive data by default
+    local display_uuid="${UUID}"
+    local display_ss_pass="${SS_PASS}"
+    local display_hy_pass="${HY_PASS}"
+    local display_tr_pass="${TR_PASS}"
+    local display_dnstt_pub="${DNSTT_PUB}"
+    local display_wg_pub="${WG_PUB}"
+    local display_ip="${IP}"
+    
+    if [ "${show_real}" != "true" ]; then
+        display_uuid="****${UUID: -4}"
+        display_ss_pass="********"
+        display_hy_pass="********"
+        display_tr_pass="********"
+        display_dnstt_pub="****${DNSTT_PUB: -4}"
+        display_wg_pub="****${WG_PUB: -4}"
+        display_ip="***.***.***.***"
+    fi
+    
     echo -e "${CYAN}╔══════════════════════════════════════════════════════════════╗${NC}"
     echo -e "${CYAN}║${NC}  ${GREEN}INSTALLATION COMPLETE - CREDENTIALS${NC}                      ${CYAN}║${NC}"
     echo -e "${CYAN}╠══════════════════════════════════════════════════════════════╣${NC}"
-    echo -e "${CYAN}║${NC}  ${YELLOW}Server IP:${NC}     $IP"
-    echo -e "${CYAN}║${NC}  ${YELLOW}UUID:${NC}          $UUID"
-    echo -e "${CYAN}║${NC}  ${YELLOW}SlowDNS PubKey:${NC} $DNSTT_PUB"
-    echo -e "${CYAN}║${NC}  ${YELLOW}WireGuard PubKey:${NC} $WG_PUB"
+    echo -e "${CYAN}║${NC}  ${YELLOW}Server IP:${NC}     ${display_ip}"
+    echo -e "${CYAN}║${NC}  ${YELLOW}UUID:${NC}          ${display_uuid}"
+    echo -e "${CYAN}║${NC}  ${YELLOW}SlowDNS PubKey:${NC} ${display_dnstt_pub}"
+    echo -e "${CYAN}║${NC}  ${YELLOW}WireGuard PubKey:${NC} ${display_wg_pub}"
     echo -e "${CYAN}╠══════════════════════════════════════════════════════════════╣${NC}"
-    echo -e "${CYAN}║${NC}  ${GREEN}PASSWORDS (save these!):${NC}"
-    echo -e "${CYAN}║${NC}  ${YELLOW}Shadowsocks:${NC} $SS_PASS"
-    echo -e "${CYAN}║${NC}  ${YELLOW}Hysteria 2:${NC}   $HY_PASS"
-    echo -e "${CYAN}║${NC}  ${YELLOW}Trojan-Go:${NC}    $TR_PASS"
+    echo -e "${CYAN}║${NC}  ${GREEN}PASSWORDS (masked by default):${NC}"
+    echo -e "${CYAN}║${NC}  ${YELLOW}Shadowsocks:${NC} ${display_ss_pass}"
+    echo -e "${CYAN}║${NC}  ${YELLOW}Hysteria 2:${NC}   ${display_hy_pass}"
+    echo -e "${CYAN}║${NC}  ${YELLOW}Trojan-Go:${NC}    ${display_tr_pass}"
     echo -e "${CYAN}╠══════════════════════════════════════════════════════════════╣${NC}"
-    echo -e "${CYAN}║${NC}  ${GREEN}CLIENT LINKS:${NC}"
-    echo -e "${CYAN}║${NC}  ${YELLOW}VLESS:${NC}     vless://$UUID@$IP:$XRAY_PORT?type=ws&path=/vless&security=none#Termux-VLESS"
-    echo -e "${CYAN}║${NC}  ${YELLOW}Shadowsocks:${NC} ss://$(echo -n "2022-blake3-aes-256-gcm:$SS_PASS" | base64 -w0)@$IP:$SS_PORT#Termux-SS"
-    echo -e "${CYAN}║${NC}  ${YELLOW}Hysteria 2:${NC}  hy2://$HY_PASS@$IP:$HY_PORT?insecure=1#Termux-Hy2"
-    echo -e "${CYAN}║${NC}  ${YELLOW}Trojan:${NC}      trojan://$TR_PASS@$IP:$TR_PORT?sni=termux-vpn-plugin&alpn=h2,http/1.1#Termux-Trojan"
-    echo -e "${CYAN}║${NC}  ${YELLOW}SlowDNS:${NC}     Server: $IP:$DNSTT_PORT | PubKey: $DNSTT_PUB"
-    echo -e "${CYAN}║${NC}  ${YELLOW}WireGuard:${NC}   Endpoint: $IP:$WG_PORT"
-    echo -e "${CYAN}║${NC}  ${YELLOW}SSH:${NC}         ssh -p $SSH_PORT user@$IP"
+    echo -e "${CYAN}║${NC}  ${GREEN}CLIENT LINKS (masked):${NC}"
+    echo -e "${CYAN}║${NC}  ${YELLOW}VLESS:${NC}     vless://${display_uuid}@${display_ip}:8080?type=ws&path=/vless&security=none#Termux-VLESS"
+    echo -e "${CYAN}║${NC}  ${YELLOW}Shadowsocks:${NC} ss://********@IP:8388#Termux-SS"
+    echo -e "${CYAN}║${NC}  ${YELLOW}Hysteria 2:${NC}  hy2://********@IP:8443?insecure=1#Termux-Hy2"
+    echo -e "${CYAN}║${NC}  ${YELLOW}Trojan:${NC}      trojan://********@IP:9443?sni=termux-vpn-plugin#Termux-Trojan"
+    echo -e "${CYAN}║${NC}  ${YELLOW}SlowDNS:${NC}     Server: IP:5300 | PubKey: ${display_dnstt_pub}"
+    echo -e "${CYAN}║${NC}  ${YELLOW}WireGuard:${NC}   Endpoint: IP:51820"
+    echo -e "${CYAN}║${NC}  ${YELLOW}SSH:${NC}         ssh -p 2222 user@IP"
     echo -e "${CYAN}╚══════════════════════════════════════════════════════════════╝${NC}"
-    echo
+    
+    if [ "${show_real}" != "true" ]; then
+        echo -e "${YELLOW}⚠  Passwords masked for security. Use 'vpn credentials --show' to reveal.${NC}"
+        echo
+    fi
+}
+
+show_credentials_real() {
+    show_credentials "true"
 }
 
 # ============================================================================
