@@ -194,13 +194,23 @@ install_websocat() {
 
 build_wireguard_go() {
     cd /data/data/com.termux/files/usr/tmp
+    # Try to use pre-built binary from wireguard-go-builder repo
+    # First try to download from a known working source
+    if curl -fsSL "https://github.com/rupor-github/wireguard-go-builder/releases/download/latest/wireguard-go-linux-arm64" -o wireguard-go 2>/dev/null; then
+        chmod +x wireguard-go
+        mv wireguard-go "${BIN_DIR}/"
+        echo "wireguard-go downloaded"
+        return
+    fi
+    
+    # Fallback: build with CGO disabled for problematic package
     if [ ! -d "wireguard-go" ]; then
         git clone https://git.zx2c4.com/wireguard-go
     fi
     cd wireguard-go
     git pull
-    # Use GOFLAGS to work around cgo type mismatch in newer Go versions
-    GOOS=linux GOARCH=arm64 CGO_ENABLED=1 GOFLAGS="-ldflags=-s -w" go build -o wireguard-go .
+    # Build with CGO_ENABLED=0 to avoid cgo type mismatch in Go 1.27+
+    GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o wireguard-go .
     chmod +x wireguard-go
     mv wireguard-go "${BIN_DIR}/"
 }
