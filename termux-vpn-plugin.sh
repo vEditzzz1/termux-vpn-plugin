@@ -87,6 +87,42 @@ EOF
 }
 
 # ============================================================================
+# CREDENTIALS DISPLAY
+# ============================================================================
+
+show_credentials() {
+    local UUID=$(cat "${CONFIG_DIR}/xray/uuid" 2>/dev/null || echo "unknown")
+    local SS_PASS=$(grep '"password"' "${CONFIG_DIR}/shadowsocks/config.json" 2>/dev/null | cut -d'"' -f4)
+    local HY_PASS=$(grep 'password:' "${CONFIG_DIR}/hysteria/config.yaml" 2>/dev/null | awk '{print $2}')
+    local TR_PASS=$(grep 'password:' "${CONFIG_DIR}/trojan/config.json" 2>/dev/null | head -1 | sed 's/.*"\(.*\)".*/\1/')
+    local DNSTT_PUB=$(cat ~/dnstt-server.pub 2>/dev/null || echo "not generated")
+    local WG_PUB=$(cat "${CONFIG_DIR}/wireguard/public.key" 2>/dev/null || echo "not configured")
+    local IP=$(curl -s ifconfig.me 2>/dev/null || echo "YOUR_SERVER_IP")
+    
+    echo -e "${CYAN}╔══════════════════════════════════════════════════════════════╗${NC}"
+    echo -e "${CYAN}║${NC}  ${GREEN}INSTALLATION COMPLETE - CREDENTIALS${NC}                      ${CYAN}║${NC}"
+    echo -e "${CYAN}╠══════════════════════════════════════════════════════════════╣${NC}"
+    echo -e "${CYAN}║${NC}  ${YELLOW}Server IP:${NC}     $IP"
+    echo -e "${CYAN}║${NC}  ${YELLOW}UUID:${NC}          $UUID"
+    echo -e "${CYAN}║${NC}  ${YELLOW}SlowDNS PubKey:${NC} $DNSTT_PUB"
+    echo -e "${CYAN}║${NC}  ${YELLOW}WireGuard PubKey:${NC} $WG_PUB"
+    echo -e "${CYAN}╠══════════════════════════════════════════════════════════════╣${NC}"
+    echo -e "${CYAN}║${NC}  ${GREEN}PASSWORDS (save these!):${NC}"
+    echo -e "${CYAN}║${NC}  ${YELLOW}Shadowsocks:${NC} $SS_PASS"
+    echo -e "${CYAN}║${NC}  ${YELLOW}Hysteria 2:${NC}   $HY_PASS"
+    echo -e "${CYAN}║${NC}  ${YELLOW}Trojan-Go:${NC}    $TR_PASS"
+    echo -e "${CYAN}╠══════════════════════════════════════════════════════════════╣${NC}"
+    echo -e "${CYAN}║${NC}  ${GREEN}CLIENT LINKS:${NC}"
+    echo -e "${CYAN}║${NC}  ${YELLOW}VLESS:${NC}     vless://$UUID@$IP:8080?type=ws&path=/vless&security=none#Termux-VLESS"
+    echo -e "${CYAN}║${NC}  ${YELLOW}Shadowsocks:${NC} ss://$(echo -n "2022-blake3-aes-256-gcm:$SS_PASS" | base64 -w0)@$IP:8388#Termux-SS"
+    echo -e "${CYAN}║${NC}  ${YELLOW}Hysteria 2:${NC}  hy2://$HY_PASS@$IP:8443?insecure=1#Termux-Hy2"
+    echo -e "${CYAN}║${NC}  ${YELLOW}Trojan:${NC}      trojan://$TR_PASS@$IP:9443?sni=termux-vpn-plugin&alpn=h2,http/1.1#Termux-Trojan"
+    echo -e "${CYAN}║${NC}  ${YELLOW}SlowDNS:${NC}     Server: $IP:5300 | PubKey: $DNSTT_PUB"
+    echo -e "${CYAN}╚══════════════════════════════════════════════════════════════╝${NC}"
+    echo
+}
+
+# ============================================================================
 # INSTALLATION
 # ============================================================================
 
@@ -154,6 +190,10 @@ install_plugin() {
     echo
     echo -e "${GREEN}✓ Installation complete!${NC}"
     echo
+    
+    # Display all passwords and credentials
+    show_credentials
+    
     echo "Next steps:"
     echo "  1. Run: $PLUGIN_NAME menu"
     echo "  2. Or start services: $PLUGIN_NAME start"
