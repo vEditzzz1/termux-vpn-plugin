@@ -573,15 +573,29 @@ SSTOP
     cat > "${HOME_DIR}/hy-start.sh" << 'HYSTART'
 #!/data/data/com.termux/files/usr/bin/bash
 CONFIG_DIR="/data/data/com.termux/files/home/.config/termux-vpn-plugin"
+HOME_DIR="/data/data/com.termux/files/home"
 
-if [ -f "/data/data/com.termux/files/home/hysteria.pid" ] && kill -0 $(cat "/data/data/com.termux/files/home/hysteria.pid") 2>/dev/null; then
+if [ -f "${HOME_DIR}/hysteria.pid" ] && kill -0 $(cat "${HOME_DIR}/hysteria.pid") 2>/dev/null; then
     echo "Hysteria already running"
     exit 0
 fi
 
-nohup hysteria server -c "${CONFIG_DIR}/hysteria/config.yaml" > "/data/data/com.termux/files/home/hysteria.log" 2>&1 &
-echo $! > "/data/data/com.termux/files/home/hysteria.pid"
-echo "Hysteria 2 started on port 8443"
+# Generate certificates if needed
+if [ ! -f "${CONFIG_DIR}/hysteria/cert.pem" ] || [ ! -f "${CONFIG_DIR}/hysteria/key.pem" ]; then
+    echo "Generating certificates for Hysteria..."
+    mkdir -p "${CONFIG_DIR}/hysteria"
+    openssl req -x509 -newkey rsa:2048 -nodes -keyout "${CONFIG_DIR}/hysteria/key.pem" \
+        -out "${CONFIG_DIR}/hysteria/cert.pem" -days 3650 \
+        -subj "/CN=termux-vpn-plugin" \
+        -addext "subjectAltName=IP:127.0.0.1,DNS:localhost"
+    echo "Certificate generated"
+fi
+
+local HY_PORT=$(cat "${CONFIG_DIR}/ports/hysteria" 2>/dev/null || echo 8443)
+echo "Starting Hysteria 2 on port ${HY_PORT}..."
+nohup hysteria server -c "${CONFIG_DIR}/hysteria/config.yaml" > "${HOME_DIR}/hysteria.log" 2>&1 &
+echo $! > "${HOME_DIR}/hysteria.pid"
+echo "Hysteria 2 started on port ${HY_PORT}"
 HYSTART
 
     cat > "${HOME_DIR}/hy-stop.sh" << 'HYSTOP'
@@ -596,15 +610,29 @@ HYSTOP
     cat > "${HOME_DIR}/trojan-start.sh" << 'TRSTART'
 #!/data/data/com.termux/files/usr/bin/bash
 CONFIG_DIR="/data/data/com.termux/files/home/.config/termux-vpn-plugin"
+HOME_DIR="/data/data/com.termux/files/home"
 
-if [ -f "/data/data/com.termux/files/home/trojan.pid" ] && kill -0 $(cat "/data/data/com.termux/files/home/trojan.pid") 2>/dev/null; then
+if [ -f "${HOME_DIR}/trojan.pid" ] && kill -0 $(cat "${HOME_DIR}/trojan.pid") 2>/dev/null; then
     echo "Trojan already running"
     exit 0
 fi
 
-nohup trojan-go -config "${CONFIG_DIR}/trojan/config.json" > "/data/data/com.termux/files/home/trojan.log" 2>&1 &
-echo $! > "/data/data/com.termux/files/home/trojan.pid"
-echo "Trojan-Go started on port 9443"
+# Generate certificates if needed
+if [ ! -f "${CONFIG_DIR}/trojan/cert.pem" ] || [ ! -f "${CONFIG_DIR}/trojan/key.pem" ]; then
+    echo "Generating certificates for Trojan..."
+    mkdir -p "${CONFIG_DIR}/trojan"
+    openssl req -x509 -newkey rsa:2048 -nodes -keyout "${CONFIG_DIR}/trojan/key.pem" \
+        -out "${CONFIG_DIR}/trojan/cert.pem" -days 3650 \
+        -subj "/CN=termux-vpn-plugin" \
+        -addext "subjectAltName=IP:127.0.0.1,DNS:localhost"
+    echo "Certificate generated"
+fi
+
+local TR_PORT=$(cat "${CONFIG_DIR}/ports/trojan" 2>/dev/null || echo 9443)
+echo "Starting Trojan-Go on port ${TR_PORT}..."
+nohup trojan-go -config "${CONFIG_DIR}/trojan/config.json" > "${HOME_DIR}/trojan.log" 2>&1 &
+echo $! > "${HOME_DIR}/trojan.pid"
+echo "Trojan-Go started on port ${TR_PORT}"
 TRSTART
 
     cat > "${HOME_DIR}/trojan-stop.sh" << 'TRSTOP'
