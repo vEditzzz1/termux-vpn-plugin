@@ -1,8 +1,8 @@
 # Termux VPN Plugin
 
-[![Release](https://img.shields.io/github/v/release/termux-vpn-plugin/termux-vpn-plugin?label=Latest%20Release)](https://github.com/termux-vpn-plugin/termux-vpn-plugin/releases)
-[![Build](https://github.com/termux-vpn-plugin/termux-vpn-plugin/actions/workflows/release.yml/badge.svg)](https://github.com/termux-vpn-plugin/termux-vpn-plugin/actions)
-[![License](https://img.shields.io/github/license/termux-vpn-plugin/termux-vpn-plugin)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/vEditzzz1/termux-vpn-plugin?label=Latest%20Release)](https://github.com/vEditzzz1/termux-vpn-plugin/releases)
+[![Build](https://github.com/vEditzzz1/termux-vpn-plugin/actions/workflows/release.yml/badge.svg)](https://github.com/vEditzzz1/termux-vpn-plugin/actions)
+[![License](https://img.shields.io/github/license/vEditzzz1/termux-vpn-plugin)](LICENSE)
 [![Termux](https://img.shields.io/badge/Termux-Compatible-blue)](https://termux.dev)
 
 **Created by [vEditzzz](https://github.com/vEditzzz)**
@@ -11,15 +11,17 @@ A complete **VPN server suite for Termux on Android** - no root required. Runs e
 
 ## Features
 
-| Protocol | Port | Description | Client Apps |
-|----------|------|-------------|-------------|
+| Protocol | Default Port | Description | Client Apps |
+|----------|--------------|-------------|-------------|
 | **Xray (VLESS/VMESS/Trojan)** | 8080 | Modern VPN proxy with WebSocket/gRPC | v2rayNG, Shadowrocket, Clash, NekoBox |
 | **WireGuard (userspace)** | 51820 | Full WireGuard via wireguard-go | WireGuard app, QR import |
 | **Shadowsocks 2022** | 8388 | AEAD ciphers (2022-blake3-aes-256-gcm) | Shadowsocks, Clash, Surge |
-| **Hysteria 2** | 443 | QUIC-based, high performance | Hysteria, Shadowrocket, v2rayNG |
-| **Trojan-Go** | 443 | TLS-based, lightweight | Trojan, Shadowrocket, Clash |
+| **Hysteria 2** | 8443 | QUIC-based, high performance | Hysteria, Shadowrocket, v2rayNG |
+| **Trojan-Go** | 9443 | TLS-based, lightweight | Trojan, Shadowrocket, Clash |
 | **Dropbear SSH** | 2222 | Lightweight SSH server | Termux, ConnectBot, Termius |
 | **SlowDNS (dnstt)** | 5300 | DNS tunneling for captive portals | SlowDNS, HTTP Custom |
+
+**Smart Port Management**: Automatically detects port conflicts and assigns available ports if defaults are in use.
 
 ## Quick Start
 
@@ -27,15 +29,15 @@ A complete **VPN server suite for Termux on Android** - no root required. Runs e
 
 ```bash
 # In Termux (from F-Droid, NOT Play Store)
-curl -fsSL https://github.com/termux-vpn-plugin/termux-vpn-plugin/releases/latest/download/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/vEditzzz1/termux-vpn-plugin/main/install-direct.sh | bash
 vpn install
 ```
 
-### Option 2: Manual .deb Install
+### Option 2: Manual .deb Install (when releases available)
 
 ```bash
 # Download for your architecture (aarch64, arm, x86_64, i686)
-curl -LO https://github.com/termux-vpn-plugin/termux-vpn-plugin/releases/latest/download/termux-vpn-plugin_2.0.0_aarch64.deb
+curl -LO https://github.com/vEditzzz1/termux-vpn-plugin/releases/latest/download/termux-vpn-plugin_2.0.0_aarch64.deb
 dpkg -i termux-vpn-plugin_2.0.0_aarch64.deb
 vpn install
 ```
@@ -51,9 +53,10 @@ docker run -d --name vpn \
   -p 5300:5300/udp \
   -p 51820:51820/udp \
   -p 8388:8388 \
-  -p 443:443 \
+  -p 8443:8443/udp \
+  -p 9443:9443 \
   -p 8081:8081 \
-  ghcr.io/termux-vpn-plugin/termux-vpn-plugin:latest
+  ghcr.io/vEditzzz1/termux-vpn-plugin:latest
 ```
 
 ## Requirements
@@ -106,6 +109,34 @@ vpn update       # Update all components
 vpn uninstall    # Remove everything
 ```
 
+## Smart Port Management
+
+The plugin automatically checks port availability and assigns alternative ports if defaults are in use:
+
+```bash
+# During install, you'll see:
+Checking port availability...
+Assigned ports:
+  Xray:       8080
+  SSH:        2222
+  SlowDNS:    5300
+  WireGuard:  51820
+  Shadowsocks:8388
+  Hysteria 2: 8443
+  Trojan-Go:  9443
+```
+
+If a default port is in use, it automatically finds the next available port and updates all configurations.
+
+### View Current Ports
+```bash
+vpn menu
+# Select 15 - Show All Client Configs (shows current ports)
+```
+
+### Manual Port Override
+Edit `~/.config/termux-vpn-plugin/ports/<protocol>` to manually set a port, then restart the service.
+
 ## Web UI Dashboard
 
 Modern responsive dashboard at `http://localhost:8081` with:
@@ -122,6 +153,33 @@ Modern responsive dashboard at `http://localhost:8081` with:
 1. Install **Termux:Boot** from F-Droid
 2. Run `vpn install` (sets up boot script automatically)
 3. Grant Termux:Boot permission to run at startup in Android settings
+
+## Credentials Display
+
+After installation, all credentials are displayed clearly:
+
+```
+╔══════════════════════════════════════════════════════════════╗
+║  INSTALLATION COMPLETE - CREDENTIALS                         ║
+╠══════════════════════════════════════════════════════════════╣
+║  Server IP:     148.252.144.82
+║  UUID:          dae66308-e006-4e22-a069-c61898ba81d4
+╠══════════════════════════════════════════════════════════════╣
+║  PASSWORDS (save these!):
+║  Shadowsocks: QE0HDorFNhXZr2dDECclquUujMR0AWdoTPmvdhwrhwc
+║  Hysteria 2:   EmNeiUMOYyYCKnT7dxBbhDGwsYP9vxuJ
+║  Trojan-Go:    g0ddcZyyJwAgm4gdxzb25Zih7CHgpoex
+╠══════════════════════════════════════════════════════════════╣
+║  CLIENT LINKS:
+║  VLESS:     vless://UUID@IP:8080?type=ws&path=/vless#Termux-VLESS
+║  Shadowsocks: ss://base64@IP:8388#Termux-SS
+║  Hysteria 2:  hy2://PASS@IP:8443?insecure=1#Termux-Hy2
+║  Trojan:      trojan://PASS@IP:9443?sni=termux-vpn-plugin#Termux-Trojan
+║  SlowDNS:     Server: IP:5300 | PubKey: KEY
+║  WireGuard:   Endpoint: IP:51820
+║  SSH:         ssh -p 2222 user@IP
+╚══════════════════════════════════════════════════════════════╝
+```
 
 ## Client Configuration
 
@@ -148,22 +206,27 @@ PersistentKeepalive = 25
 
 ### Shadowsocks 2022
 ```
-ss://2022-blake3-aes-256-gcm:PASSWORD@SERVER_IP:8388#Termux-SS
+ss://[redacted]@SERVER_IP:8388#Termux-SS
 ```
 
 ### Hysteria 2
 ```
-hy2://PASSWORD@SERVER_IP:443?insecure=1#Termux-Hysteria2
+hy2://PASSWORD@SERVER_IP:8443?insecure=1#Termux-Hysteria2
 ```
 
 ### Trojan
 ```
-trojan://PASSWORD@SERVER_IP:443?sni=termux-vpn-plugin&alpn=h2,http/1.1#Termux-Trojan
+trojan://PASSWORD@SERVER_IP:9443?sni=termux-vpn-plugin&alpn=h2,http/1.1#Termux-Trojan
 ```
 
 ### SlowDNS
 - Server: `SERVER_IP:5300`
 - Public Key: (shown in status)
+
+### SSH
+```
+ssh -p 2222 user@SERVER_IP
+```
 
 ## Architecture
 
@@ -173,23 +236,24 @@ trojan://PASSWORD@SERVER_IP:443?sni=termux-vpn-plugin&alpn=h2,http/1.1#Termux-Tr
 │  ┌────────────┐ ┌─────────┐ ┌──────────┐ ┌──────────────┐  │
 │  │   Xray     │ │WireGuard│ │Shadowsocks│ │  Hysteria 2  │  │
 │  │ (VLESS/WS) │ │  -go    │ │  (SS-2022)│ │   (QUIC)     │  │
-│  │   :8080    │ │  :51820 │ │  :8388   │ │    :443      │  │
+│  │   :8080    │ │  :51820 │ │  :8388   │ │    :8443     │  │
 │  └────────────┘ └─────────┘ └──────────┘ └──────────────┘  │
 │  ┌────────────┐ ┌─────────┐ ┌──────────┐ ┌──────────────┐  │
 │  │  Trojan    │ │ Dropbear│ │   dnstt   │ │  Management  │  │
 │  │  -Go       │ │   SSH   │ │(SlowDNS)  │ │  CLI/Web UI  │  │
-│  │   :443     │ │  :2222  │ │  :5300   │ │   :8081      │  │
+│  │   :9443    │ │  :2222  │ │  :5300   │ │   :8081      │  │
 │  └────────────┘ └─────────┘ └──────────┘ └──────────────┘  │
 └─────────────────────────────────────────────────────────────┘
 ```
 
 ## Limitations (No Root)
 
-- ❌ Ports < 1024 (uses 8080, 2222, 5300, 51820, 8388, 443)
+- ❌ Ports < 1024 (uses 8080, 2222, 5300, 51820, 8388, 8443, 9443)
 - ❌ Kernel WireGuard (uses userspace wireguard-go)
 - ❌ Systemd services (uses Termux services / manual)
 - ❌ IPv6 kernel params (sysctl)
 - ✅ Full userspace networking works perfectly
+- ✅ Smart port conflict resolution
 
 ## Directory Structure
 
@@ -202,7 +266,16 @@ trojan://PASSWORD@SERVER_IP:443?sni=termux-vpn-plugin&alpn=h2,http/1.1#Termux-Tr
 │   ├── ss-*.sh               # Shadowsocks scripts
 │   ├── hy-*.sh               # Hysteria scripts
 │   ├── trojan-*.sh           # Trojan scripts
+│   ├── dnstt-start.sh        # SlowDNS start script
 │   ├── .config/termux-vpn-plugin/
+│   │   ├── ports/            # Dynamic port assignments
+│   │   │   ├── xray          # Xray port
+│   │   │   ├── ssh           # SSH port
+│   │   │   ├── dnstt         # SlowDNS port
+│   │   │   ├── wireguard     # WireGuard port
+│   │   │   ├── shadowsocks   # Shadowsocks port
+│   │   │   ├── hysteria      # Hysteria 2 port
+│   │   │   └── trojan        # Trojan-Go port
 │   │   ├── xray/
 │   │   │   ├── config.json   # Xray config
 │   │   │   └── uuid          # VLESS UUID
@@ -252,7 +325,7 @@ vpn backup
 
 ### GitHub Gist (Private)
 ```bash
-export GITHUB_TOKEN=your_personal_access_token
+export GITHUB_TOKEN=[redacted]
 vpn backup-gist
 # Creates/updates a private gist with base64-encoded backup
 ```
@@ -275,7 +348,7 @@ vpn backup-s3
 
 ```bash
 # Clone repo
-git clone https://github.com/termux-vpn-plugin/termux-vpn-plugin
+git clone https://github.com/vEditzzz1/termux-vpn-plugin
 cd termux-vpn-plugin
 
 # Build for current architecture
@@ -300,7 +373,3 @@ docker run --rm -v $(pwd):/build termux/termux-packages-builder \
 ## License
 
 MIT License - Feel free to modify and distribute.
-
----
-
-**Note**: This is for educational/personal use. Running VPN servers may violate terms of service of some networks. Use responsibly and comply with local laws.
