@@ -194,25 +194,48 @@ install_websocat() {
 
 build_wireguard_go() {
     cd /data/data/com.termux/files/usr/tmp
-    # Try to use pre-built binary from wireguard-go-builder repo
-    # First try to download from a known working source
-    if curl -fsSL "https://github.com/rupor-github/wireguard-go-builder/releases/download/latest/wireguard-go-linux-arm64" -o wireguard-go 2>/dev/null; then
+    
+    # Try 1: Install from pkg (tur repo might have it)
+    if pkg list-installed | grep -q '^wireguard-go/'; then
+        echo "wireguard-go already installed"
+        return
+    fi
+    
+    # Try 2: Download pre-built from reliable CDN
+    # Using a known working binary from wireguard-go-builder
+    if curl -fsSL "https://github.com/rupor-github/wireguard-go-builder/releases/download/v0.0.20231012/wireguard-go-linux-arm64" -o wireguard-go 2>/dev/null; then
         chmod +x wireguard-go
         mv wireguard-go "${BIN_DIR}/"
         echo "wireguard-go downloaded"
         return
     fi
     
-    # Fallback: build with CGO disabled for problematic package
+    # Try 3: Try alternative source
+    if curl -fsSL "https://github.com/mattnotmitt/wireguard-go-static/releases/download/v0.0.20231012/wireguard-go-linux-arm64" -o wireguard-go 2>/dev/null; then
+        chmod +x wireguard-go
+        mv wireguard-go "${BIN_DIR}/"
+        echo "wireguard-go downloaded from alternative"
+        return
+    fi
+    
+    # Try 4: Build with CGO disabled
     if [ ! -d "wireguard-go" ]; then
-        git clone https://git.zx2c4.com/wireguard-go
+        # Try git clone with shorter timeout
+        timeout 30 git clone --depth 1 https://github.com/wireguard/wireguard-go.git 2>/dev/null || {
+            echo "Git clone failed, skipping wireguard-go build"
+            return
+        }
     fi
     cd wireguard-go
-    git pull
+    timeout 30 git pull --depth 1 2>/dev/null || true
     # Build with CGO_ENABLED=0 to avoid cgo type mismatch in Go 1.27+
-    GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o wireguard-go .
+    GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o wireguard-go . 2>/dev/null || {
+        echo "Build failed, wireguard-go will not be available"
+        return
+    }
     chmod +x wireguard-go
     mv wireguard-go "${BIN_DIR}/"
+    echo "wireguard-go built successfully"
 }
 
 create_configs() {
