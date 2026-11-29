@@ -159,26 +159,27 @@ Modern responsive dashboard at `http://localhost:8081` with:
 After installation, all credentials are displayed clearly:
 
 ```
-╔══════════════════════════════════════════════════════════════╗
 ║  INSTALLATION COMPLETE - CREDENTIALS                         ║
-╠══════════════════════════════════════════════════════════════╣
-║  Server IP:     148.252.144.82
-║  UUID:          dae66308-e006-4e22-a069-c61898ba81d4
-╠══════════════════════════════════════════════════════════════╣
-║  PASSWORDS (save these!):
-║  Shadowsocks: QE0HDorFNhXZr2dDECclquUujMR0AWdoTPmvdhwrhwc
-║  Hysteria 2:   EmNeiUMOYyYCKnT7dxBbhDGwsYP9vxuJ
-║  Trojan-Go:    g0ddcZyyJwAgm4gdxzb25Zih7CHgpoex
-╠══════════════════════════════════════════════════════════════╣
-║  CLIENT LINKS:
-║  VLESS:     vless://UUID@IP:8080?type=ws&path=/vless#Termux-VLESS
-║  Shadowsocks: ss://base64@IP:8388#Termux-SS
-║  Hysteria 2:  hy2://PASS@IP:8443?insecure=1#Termux-Hy2
-║  Trojan:      trojan://PASS@IP:9443?sni=termux-vpn-plugin#Termux-Trojan
-║  SlowDNS:     Server: IP:5300 | PubKey: KEY
+╠═══════════════════════════════════════════════════════════════╣
+║  Server IP:     ***.*.*.*.**
+║  UUID:          ****xxxxxxxx
+╠═══════════════════════════════════════════════════════════════════╣
+║  PASSWORDS (masked by default):
+║  Shadowsocks: ********
+║  Hysteria 2:   ********
+║  Trojan-Go:    ********
+╠═══════════════════════════════════════════════════════════════════╣
+║  CLIENT LINKS (masked):
+║  VLESS:     vless://****xxxx@***.*.*.*:8080?type=ws#Termux-VLESS
+║  Shadowsocks: ss://********@IP:8388#Termux-SS
+║  Hysteria 2:  hy2://********@IP:8443?insecure=1#Termux-Hy2
+║  Trojan:      trojan://********@IP:9443?sni=termux-vpn-plugin#Termux-Trojan
+║  SlowDNS:     Server: IP:5300 | PubKey: ****xxxx
 ║  WireGuard:   Endpoint: IP:51820
 ║  SSH:         ssh -p 2222 user@IP
-╚══════════════════════════════════════════════════════════════╝
+╚═══════════════════════════════════════════════════════════════════╝
+
+⚠  Passwords masked for security. Use 'vpn credentials --show' to reveal.
 ```
 
 ## Client Configuration
