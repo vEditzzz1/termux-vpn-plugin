@@ -10,28 +10,27 @@ CONFIG_DIR="${HOME_DIR}/.config/${PLUGIN_NAME}/hysteria"
 BIN_DIR="/data/data/com.termux/files/usr/bin"
 LIB_DIR="/data/data/com.termux/files/usr/lib/${PLUGIN_NAME}"
 
-HYSTERIA_VERSION="v2.5.6"
-
 install_hysteria() {
     echo "Installing Hysteria 2..."
     
     cd /data/data/com.termux/files/usr/tmp
     
+    # Get latest version from HyNetworks/hysteria
+    HYSTERIA_VERSION=$(curl -s https://api.github.com/repos/HyNetworks/hysteria/releases/latest | grep '"tag_name"' | cut -d'"' -f4)
+    
     ARCH=$(uname -m)
     case $ARCH in
-        aarch64) HY_ARCH="linux_arm64" ;;
-        armv7l|armv8l) HY_ARCH="linux_arm" ;;
-        x86_64) HY_ARCH="linux_amd64" ;;
-        i686) HY_ARCH="linux_386" ;;
+        aarch64) HY_ASSET="hysteria-linux-arm64" ;;
+        armv7l|armv8l) HY_ASSET="hysteria-linux-arm" ;;
+        x86_64) HY_ASSET="hysteria-linux-amd64" ;;
+        i686) HY_ASSET="hysteria-linux-386" ;;
         *) echo "Unsupported architecture: $ARCH"; exit 1 ;;
     esac
     
-    # Use curl with -L to follow redirects
-    curl -fsSL "https://github.com/apernet/hysteria/releases/download/app%2F${HYSTERIA_VERSION}/hysteria-${HY_ARCH}.tar.gz" -o "hysteria-${HY_ARCH}.tar.gz"
-    tar -xzf "hysteria-${HY_ARCH}.tar.gz"
+    # Download direct binary (not tar.gz)
+    curl -fsSL "https://github.com/HyNetworks/hysteria/releases/download/${HYSTERIA_VERSION}/${HY_ASSET}" -o hysteria
     chmod +x hysteria
     mv hysteria "${BIN_DIR}/"
-    rm "hysteria-${HY_ARCH}.tar.gz"
     
     echo "Hysteria ${HYSTERIA_VERSION} installed"
 }
